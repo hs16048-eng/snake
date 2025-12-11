@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>霓虹貪吃蛇</title>
+    <style>
+        :root {
+            --bg-color: #111;
+            --snake-color: #00ff88;
+            --food-color: #ff0055;
+            --bomb-color: #ffaa00; /* 新增炸彈顏色 */
+            --grid-color: #222;
+            --text-color: #fff;
+            --control-bg: rgba(255, 255, 255, 0.1);
+            --control-active: rgba(0, 255, 136, 0.3);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden; /* Prevent scrolling on mobile */
+            touch-action: none; /* Disable default touch actions */
+        }
+
+        h1 {
+            margin: 10px 0;
+            font-size: 2rem;
+            text-shadow: 0 0 10px var(--snake-color);
+            letter-spacing: 2px;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.2);
+            border: 2px solid #333;
+            background-color: #000;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #score-board {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 400px;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .score-item {
+            background: #222;
+            padding: 5px 15px;
+            border-radius: 15px;
+            border: 1px solid #444;
+        }
+
+        button.btn-start {
+            background: var(--snake-color);
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 0 15px var(--snake-color);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        button.btn-start:active {
+            transform: scale(0.95);
+            box-shadow: 0 0 5px var(--snake-color);
+        }
+
+        .game-over-text {
+            color: var(--food-color);
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px var(--food-color);
+            font-weight: 800;
+        }
+
+        /* Mobile Controls */
+        #mobile-controls {
+            display: none; /* Hidden by default on desktop */
+            margin-top: 20px;
+            grid-template-columns: repeat(3, 60px);
+            grid-template-rows: repeat(2, 60px);
+            gap: 10px;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: var(--control-bg);
+            border: 2px solid #444;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: #fff;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+
+        .control-btn:active {
+            background: var(--control-active);
+            border-color: var(--snake-color);
+        }
+
+        /* Layout for buttons */
+        #btn-up { grid-column: 2; grid-row: 1; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 1.5rem; }
+            #mobile-controls { display: grid; }
+            canvas {
+                width: 350px;
+                height: 350px;
+            }
+        }
+        
+        @media (max-width: 380px) {
+            canvas {
+                width: 300px;
+                height: 300px;
+            }
+            .control-btn {
+                width: 50px;
+                height: 50px;
+            }
+            #mobile-controls {
+                 grid-template-columns: repeat(3, 50px);
+                 grid-template-rows: repeat(2, 50px);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>霓虹貪吃蛇</h1>
+
+    <div id="score-board">
+        <div class="score-item">分數: <span id="score">0</span></div>
+        <div class="score-item">最高分: <span id="high-score">0</span></div>
+    </div>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        
+        <div id="ui-layer">
+            <div id="start-screen" style="text-align: center;">
+                <h2 style="font-size: 2rem; margin-bottom: 20px;">準備好了嗎？</h2>
+                <button class="btn-start" onclick="startGame()">開始遊戲</button>
+                <p style="margin-top: 15px; font-size: 0.9rem; opacity: 0.7;">
+                    使用方向鍵或下方按鈕控制<br>
+                    電腦端: ⬆️⬇️⬅️➡️
+                </p>
+            </div>
+            <div id="game-over-screen" class="hidden" style="text-align: center;">
+                <div class="game-over-text">GAME OVER</div>
+                <p style="font-size: 1.2rem; margin-bottom: 20px;">最終分數: <span id="final-score">0</span></p>
+                <button class="btn-start" onclick="startGame()">再玩一次</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div class="control-btn" id="btn-up">▲</div>
+        <div class="control-btn" id="btn-left">◀</div>
+        <div class="control-btn" id="btn-down">▼</div>
+        <div class="control-btn" id="btn-right">▶</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const uiLayer = document.getElementById('ui-layer');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const scoreEl = document.getElementById('score');
+        const highScoreEl = document.getElementById('high-score');
+        const finalScoreEl = document.getElementById('final-score');
+
+        // Game Settings
+        const tileCount = 20; // 20x20 grid
+        let gridSize = canvas.width / tileCount;
+        
+        // Game State
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        let speed = 7;
+        let gameLoopTimeout;
+        let bombMoveTimeout; // 新增：炸彈移動的計時器變數
+        let isGameRunning = false;
+        
+        // Snake & Food & Bombs
+        let headX = 10;
+        let headY = 10;
+        let velocityX = 0;
+        let velocityY = 0;
+        let snakeParts = [];
+        let tailLength = 2;
+        let foodX = 5;
+        let foodY = 5;
+        let bombs = []; 
+        const bombCount = 3; 
+
+        // Initialize High Score UI
+        highScoreEl.innerText = highScore;
+
+        // Resize Logic for Responsiveness (Ensure grid remains consistent)
+        function resizeCanvas() {
+            // Adjust canvas logic if we wanted strictly fluid width, 
+            // but fixed internal resolution (400x400) scaled by CSS is safer for game logic simplicity.
+            // The CSS handles the visual size.
+        }
+
+        function startGame() {
+            // Reset state
+            headX = 10;
+            headY = 10;
+            snakeParts = [];
+            tailLength = 2;
+            score = 0;
+            speed = 7;
+            velocityX = 0;
+            velocityY = 0; 
+            
+            // Random start direction
+            velocityX = 1; 
+            velocityY = 0;
+
+            scoreEl.innerText = score;
+            
+            // Hide UI
+            uiLayer.classList.add('hidden');
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+
+            // Clear any existing timers
+            clearTimeout(bombMoveTimeout);
+
+            isGameRunning = true; // Move this line up before scheduling bomb moves
+
+            spawnFood();
+            spawnBombs(); 
+            scheduleNextBombMove(); // Now isGameRunning is true, so this will work
+            
+            drawGame();
+        }
+
+        // 新增：安排下一次炸彈移動
+        function scheduleNextBombMove() {
+            if (!isGameRunning) return;
+
+            // 隨機秒數：2000ms (2秒) 到 5000ms (5秒) 之間
+            const randomDelay = Math.floor(Math.random() * 3000) + 2000;
+
+            bombMoveTimeout = setTimeout(() => {
+                if (isGameRunning) {
+                    spawnBombs(); // 重新生成炸彈位置
+                    scheduleNextBombMove(); // 遞迴呼叫，安排再下一次
+                }
+            }, randomDelay);
+        }
+
+        function drawGame() {
+            if (!isGameRunning) return;
+
+            changeSnakePosition();
+            
+            let result = isGameOver();
+            if (result) {
+                handleGameOver();
+                return;
+            }
+
+            clearScreen();
+            checkFoodCollision();
+            drawFood();
+            drawBombs(); 
+            drawSnake();
+            
+            // Dynamic speed based on score (cap at some point)
+            const currentSpeed = Math.min(15, 7 + Math.floor(score / 5));
+            
+            gameLoopTimeout = setTimeout(drawGame, 1000 / currentSpeed);
+        }
+
+        function isGameOver() {
+            let gameOver = false;
+
+            // Wall Collision
+            if (headX < 0 || headX >= tileCount || headY < 0 || headY >= tileCount) {
+                gameOver = true;
+            }
+
+            // Bomb Collision
+            for (let bomb of bombs) {
+                if (headX === bomb.x && headY === bomb.y) {
+                    gameOver = true;
+                    break;
+                }
+            }
+
+            // Self Collision
+            if (velocityY === 0 && velocityX === 0) {
+                return false;
+            }
+
+            for (let i = 0; i < snakeParts.length; i++) {
+                let part = snakeParts[i];
+                if (part.x === headX && part.y === headY) {
+                    gameOver = true;
+                    break;
+                }
+            }
+
+            return gameOver;
+        }
+
+        function handleGameOver() {
+            isGameRunning = false;
+            clearTimeout(gameLoopTimeout);
+            clearTimeout(bombMoveTimeout); // 遊戲結束時停止炸彈移動
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('snakeHighScore', highScore);
+                highScoreEl.innerText = highScore;
+            }
+            finalScoreEl.innerText = score;
+            
+            uiLayer.classList.remove('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function clearScreen() {
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawSnake() {
+            // Draw Body
+            ctx.fillStyle = '#00cc6a'; // Darker green for body
+            for (let i = 0; i < snakeParts.length; i++) {
+                let part = snakeParts[i];
+                // Add a small gap between segments for style
+                ctx.fillRect(part.x * gridSize + 1, part.y * gridSize + 1, gridSize - 2, gridSize - 2);
+            }
+
+            // Draw Head
+            ctx.fillStyle = '#00ff88'; // Bright neon green
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#00ff88";
+            ctx.fillRect(headX * gridSize, headY * gridSize, gridSize, gridSize);
+            ctx.shadowBlur = 0; // Reset shadow
+
+            // Add new part to tracking array
+            snakeParts.push(new SnakePart(headX, headY));
+            while (snakeParts.length > tailLength) {
+                snakeParts.shift();
+            }
+        }
+
+        function changeSnakePosition() {
+            headX = headX + velocityX;
+            headY = headY + velocityY;
+        }
+
+        function drawFood() {
+            ctx.fillStyle = '#ff0055';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#ff0055";
+            // Make food circular
+            ctx.beginPath();
+            let r = gridSize / 2;
+            ctx.arc(foodX * gridSize + r, foodY * gridSize + r, r - 2, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawBombs() {
+            ctx.fillStyle = '#ffaa00'; // Orange color for bombs
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#ffaa00";
+            
+            for (let bomb of bombs) {
+                // Draw an X or a Warning box
+                let x = bomb.x * gridSize;
+                let y = bomb.y * gridSize;
+                let padding = 4;
+
+                // Simple square with distinct look
+                ctx.fillRect(x + 2, y + 2, gridSize - 4, gridSize - 4);
+                
+                // Optional: Draw a darker 'X' inside to signify danger if needed, 
+                // but a solid glowing orange block is clear enough against the green snake.
+            }
+            ctx.shadowBlur = 0;
+        }
+
+        function checkFoodCollision() {
+            if (foodX === headX && foodY === headY) {
+                foodX = Math.floor(Math.random() * tileCount);
+                foodY = Math.floor(Math.random() * tileCount);
+                // Ensure food doesn't spawn on bombs
+                while(isPositionOccupied(foodX, foodY)) {
+                     foodX = Math.floor(Math.random() * tileCount);
+                     foodY = Math.floor(Math.random() * tileCount);
+                }
+
+                tailLength++;
+                score++;
+                scoreEl.innerText = score;
+                // spawnFood is handled above logic partially but let's keep original flow or simplify
+                // Actually the original checkFoodCollision called spawnFood(). 
+                // Let's rely on spawnFood logic which I will update below to be robust.
+                spawnFood(); 
+            }
+        }
+
+        // Helper to check if a position is occupied by snake or bombs
+        function isPositionOccupied(x, y, ignoreHead = false) {
+             // Check snake body
+             for (let part of snakeParts) {
+                if (part.x === x && part.y === y) return true;
+             }
+             // Check head (optional depending on use case)
+             if (!ignoreHead && headX === x && headY === y) return true;
+
+             // Check bombs (for food spawning)
+             for (let bomb of bombs) {
+                 if (bomb.x === x && bomb.y === y) return true;
+             }
+             return false;
+        }
+
+        function spawnFood() {
+            let valid = false;
+            while (!valid) {
+                foodX = Math.floor(Math.random() * tileCount);
+                foodY = Math.floor(Math.random() * tileCount);
+                
+                valid = true;
+                // Check against snake and bombs
+                if (isPositionOccupied(foodX, foodY)) {
+                    valid = false;
+                }
+            }
+        }
+
+        function spawnBombs() {
+            bombs = [];
+            for (let i = 0; i < bombCount; i++) {
+                let bombX, bombY;
+                let valid = false;
+                while (!valid) {
+                    bombX = Math.floor(Math.random() * tileCount);
+                    bombY = Math.floor(Math.random() * tileCount);
+                    valid = true;
+
+                    // Don't spawn on snake (head or body)
+                    if (isPositionOccupied(bombX, bombY)) valid = false;
+                    
+                    // Don't spawn on food
+                    if (bombX === foodX && bombY === foodY) valid = false;
+
+                    // Don't spawn on other bombs
+                    for (let otherBomb of bombs) {
+                        if (otherBomb.x === bombX && otherBomb.y === bombY) valid = false;
+                    }
+                    
+                    // Don't spawn too close to the head at start (give player a chance)
+                    if (Math.abs(bombX - headX) < 3 && Math.abs(bombY - headY) < 3) valid = false;
+                }
+                bombs.push({x: bombX, y: bombY});
+            }
+        }
+
+        class SnakePart {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+            }
+        }
+
+        // Input Handling
+        document.body.addEventListener('keydown', keyDown);
+
+        // Prevent scrolling with arrow keys
+        window.addEventListener("keydown", function(e) {
+            if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.code) > -1) {
+                e.preventDefault();
+            }
+        }, false);
+
+        function keyDown(event) {
+            // Up
+            if (event.keyCode === 38 || event.keyCode === 87) moveUp();
+            // Down
+            if (event.keyCode === 40 || event.keyCode === 83) moveDown();
+            // Left
+            if (event.keyCode === 37 || event.keyCode === 65) moveLeft();
+            // Right
+            if (event.keyCode === 39 || event.keyCode === 68) moveRight();
+        }
+
+        function moveUp() {
+            if (velocityY === 1) return; // Prevent reversing
+            velocityX = 0;
+            velocityY = -1;
+        }
+        function moveDown() {
+            if (velocityY === -1) return;
+            velocityX = 0;
+            velocityY = 1;
+        }
+        function moveLeft() {
+            if (velocityX === 1) return;
+            velocityX = -1;
+            velocityY = 0;
+        }
+        function moveRight() {
+            if (velocityX === -1) return;
+            velocityX = 1;
+            velocityY = 0;
+        }
+
+        // Mobile Button Listeners
+        // Using pointerdown for faster response than click
+        document.getElementById('btn-up').addEventListener('pointerdown', (e) => { e.preventDefault(); moveUp(); });
+        document.getElementById('btn-down').addEventListener('pointerdown', (e) => { e.preventDefault(); moveDown(); });
+        document.getElementById('btn-left').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLeft(); });
+        document.getElementById('btn-right').addEventListener('pointerdown', (e) => { e.preventDefault(); moveRight(); });
+
+        // Initial Draw to show the grid/bg
+        clearScreen();
+    </script>
+</body>
+</html>
